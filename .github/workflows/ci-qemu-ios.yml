@@ -78,7 +78,7 @@ jobs:
       - name: Install QEMU & sysimage tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y qemu-system-arm 7zip python3 gcc netcat-openbsd
+          sudo apt-get install -y qemu-system-arm qemu-efi-aarch64 7zip python3 gcc netcat-openbsd
 
       - name: Download built kernel, loader & clockd
         uses: actions/download-artifact@v4
@@ -98,12 +98,19 @@ jobs:
           ./sysimage/fetch.sh
           PREBUILT=1 ./userland/build.sh
 
-      - name: Boot iOS 16.5 in QEMU (90s smoke test)
+      - name: Boot iOS 16.5 in QEMU (90s smoke test + live screendump)
+        env:
+          QEMU_EFI: /usr/share/AAVMF/AAVMF_CODE.fd
+          QEMU_VARS: /usr/share/AAVMF/AAVMF_VARS.fd
+          QEMU_NET: "1"
         run: |
           mkdir -p out/qemu
-          QEMU_NET=1 timeout 120s ./qemu/run-ios.sh 90 > out/qemu/qemu-boot-log.txt 2>&1 || true
+          ./qemu/run-ios.sh 105 > out/qemu/qemu-boot-log.txt 2>&1 &
+          QEMU_PID=$!
+          sleep 85
           ./qemu/screendump.sh out/qemu/qemu-screendump.png || true
           ./qemu/stop.sh || true
+          wait "$QEMU_PID" || true
           tail -n 60 out/qemu/qemu-boot-log.txt || true
           grep -qE "Darwin Kernel|XNU|launchd" out/qemu/qemu-boot-log.txt
 
