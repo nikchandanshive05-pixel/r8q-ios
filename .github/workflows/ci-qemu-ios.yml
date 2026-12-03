@@ -47,6 +47,7 @@ jobs:
       - name: Build xnuloader (UEFI AArch64 PE/COFF)
         run: |
           ./xnuloader/mkidentity.sh
+          python3 tools/release/loader_font.py
           ./xnuloader/build.sh
 
       - name: Upload kernel & loader artifacts (no Apple binaries)
