@@ -71,7 +71,7 @@ jobs:
           ldid -Cadhoc -S prebuilt/userland/clockd
 
       - name: Upload kernel, loader & clockd artifacts (no Apple binaries)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: r8q-qemu-kernel-loader
           path: |
@@ -138,7 +138,7 @@ jobs:
 
       - name: Upload ONLY QEMU logs and screenshot
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: qemu-boot-results-${{ github.sha }}
           path: |
