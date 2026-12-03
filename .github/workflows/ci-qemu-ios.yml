@@ -45,7 +45,9 @@ jobs:
           ./build.sh kernel --device x1slte --jobs 3
 
       - name: Build xnuloader (UEFI AArch64 PE/COFF)
-        run: ./xnuloader/build.sh
+        run: |
+          ./xnuloader/mkidentity.sh
+          ./xnuloader/build.sh
 
       - name: Upload kernel & loader artifacts (no Apple binaries)
         uses: actions/upload-artifact@v4
