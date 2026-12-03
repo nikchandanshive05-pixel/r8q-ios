@@ -44,13 +44,16 @@ jobs:
           chmod +x build.sh xnu/apply.sh xnu/xnu-build.sh xnu-deps/setup.sh xnuloader/build.sh
           ./build.sh kernel --device x1slte --jobs 3
 
-      - name: Build xnuloader (UEFI AArch64 PE/COFF)
+      - name: Build xnuloader & clockd (macOS)
         run: |
           ./xnuloader/mkidentity.sh
           python3 tools/release/loader_font.py
           ./xnuloader/build.sh
+          brew install ldid
+          xcrun -sdk iphoneos clang -arch arm64 -O2 -o prebuilt/userland/clockd userland/src/clockd.c
+          ldid -Cadhoc -S prebuilt/userland/clockd
 
-      - name: Upload kernel & loader artifacts (no Apple binaries)
+      - name: Upload kernel, loader & clockd artifacts (no Apple binaries)
         uses: actions/upload-artifact@v4
         with:
           name: r8q-qemu-kernel-loader
@@ -58,48 +61,51 @@ jobs:
             out/kernel/
             xnu-src/xnu-8796.121.2/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837
             xnuloader/*.efi
+            prebuilt/userland/clockd
           retention-days: 7
           if-no-files-found: warn
 
   qemu-boot-test:
-    name: QEMU ARM64 iOS 16.5 Boot Smoke Test (macOS)
+    name: QEMU ARM64 iOS 16.5 Boot Smoke Test (Linux)
     needs: build-kernel-and-loader
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - name: Install QEMU, 7-Zip & GNU tools
-        run: brew install qemu sevenzip coreutils gnu-tar gnu-sed findutils ldid
+      - name: Install QEMU & sysimage tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-arm 7zip python3 gcc netcat-openbsd
 
-      - name: Download built kernel & loader
+      - name: Download built kernel, loader & clockd
         uses: actions/download-artifact@v4
         with:
           name: r8q-qemu-kernel-loader
           path: prebuilt-ci
 
-      - name: Fetch iPhone X (20F66) sysimage & build userland (ephemeral, never uploaded)
+      - name: Fetch iPhone X (20F66) sysimage & assemble userland (ephemeral, never uploaded)
         run: |
-          mkdir -p xnu-src/xnu-8796.121.2/BUILD/obj/DEVELOPMENT_ARM64_BCM2837 prebuilt
+          mkdir -p xnu-src/xnu-8796.121.2/BUILD/obj/DEVELOPMENT_ARM64_BCM2837 prebuilt prebuilt/userland
           find prebuilt-ci \( -name "mach.development.bcm2837" -o -name "mach.x1slte" \) -exec cp {} xnu-src/xnu-8796.121.2/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837 \; -quit
           cp xnu-src/xnu-8796.121.2/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837 prebuilt/mach.development.bcm2837
           find prebuilt-ci -name "loader.efi" -exec cp {} prebuilt/loader.efi \; -quit
           cp prebuilt/loader.efi xnuloader/loader.efi || true
-          chmod +x sysimage/fetch.sh userland/build.sh qemu/run-ios.sh qemu/screendump.sh qemu/stop.sh
+          find prebuilt-ci -name "clockd" -exec cp {} prebuilt/userland/clockd \; -quit
+          chmod +x prebuilt/userland/clockd sysimage/fetch.sh userland/build.sh qemu/run-ios.sh qemu/screendump.sh qemu/stop.sh
           ./sysimage/fetch.sh
-          xcrun -sdk iphoneos clang -arch arm64 -O2 -o prebuilt/userland/clockd userland/src/clockd.c
-          ldid -Cadhoc -S prebuilt/userland/clockd
           PREBUILT=1 ./userland/build.sh
 
       - name: Boot iOS 16.5 in QEMU (90s smoke test)
         run: |
           mkdir -p out/qemu
-          QEMU_NET=1 gtimeout 120s ./qemu/run-ios.sh 90 > out/qemu/qemu-boot-log.txt 2>&1 || true
+          QEMU_NET=1 timeout 120s ./qemu/run-ios.sh 90 > out/qemu/qemu-boot-log.txt 2>&1 || true
           ./qemu/screendump.sh out/qemu/qemu-screendump.png || true
           ./qemu/stop.sh || true
           tail -n 60 out/qemu/qemu-boot-log.txt || true
+          grep -qE "Darwin Kernel|XNU|launchd" out/qemu/qemu-boot-log.txt
 
       - name: Upload ONLY QEMU logs and screenshot
         uses: actions/upload-artifact@v4
