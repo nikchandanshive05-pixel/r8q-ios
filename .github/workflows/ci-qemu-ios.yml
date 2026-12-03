@@ -81,7 +81,7 @@ jobs:
           sudo apt-get install -y qemu-system-arm qemu-efi-aarch64 7zip python3 gcc netcat-openbsd
 
       - name: Download built kernel, loader & clockd
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: r8q-qemu-kernel-loader
           path: prebuilt-ci
