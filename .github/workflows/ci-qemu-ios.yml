@@ -71,8 +71,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install QEMU & 7-Zip
-        run: brew install qemu sevenzip coreutils
+      - name: Install QEMU, 7-Zip & GNU tools
+        run: brew install qemu sevenzip coreutils gnu-tar gnu-sed findutils ldid
 
       - name: Download built kernel & loader
         uses: actions/download-artifact@v4
@@ -83,11 +83,15 @@ jobs:
       - name: Fetch iPhone X (20F66) sysimage & build userland (ephemeral, never uploaded)
         run: |
           mkdir -p xnu-src/xnu-8796.121.2/BUILD/obj/DEVELOPMENT_ARM64_BCM2837 prebuilt
-          find prebuilt-ci -name "mach.development.bcm2837" -exec cp {} xnu-src/xnu-8796.121.2/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/ \; -quit
-          cp xnu-src/xnu-8796.121.2/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837 prebuilt/ || true
+          find prebuilt-ci \( -name "mach.development.bcm2837" -o -name "mach.x1slte" \) -exec cp {} xnu-src/xnu-8796.121.2/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837 \; -quit
+          cp xnu-src/xnu-8796.121.2/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837 prebuilt/mach.development.bcm2837
+          find prebuilt-ci -name "loader.efi" -exec cp {} prebuilt/loader.efi \; -quit
+          cp prebuilt/loader.efi xnuloader/loader.efi || true
           chmod +x sysimage/fetch.sh userland/build.sh qemu/run-ios.sh qemu/screendump.sh qemu/stop.sh
           ./sysimage/fetch.sh
-          ./userland/build.sh
+          xcrun -sdk iphoneos clang -arch arm64 -O2 -o prebuilt/userland/clockd userland/src/clockd.c
+          ldid -Cadhoc -S prebuilt/userland/clockd
+          PREBUILT=1 ./userland/build.sh
 
       - name: Boot iOS 16.5 in QEMU (90s smoke test)
         run: |
