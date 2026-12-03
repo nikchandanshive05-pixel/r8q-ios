@@ -21,5 +21,5 @@ timeout "$T" qemu-system-aarch64 -M virt,gic-version=3 -cpu cortex-a76 -smp ${QE
   -drive if=pflash,format=raw,readonly=on,file="$EFI" \
   -drive if=pflash,format=raw,file=vars.fd \
   -drive file=fat:rw:esp,format=raw,if=virtio \
-  -device loader,file=payload.bin,addr=0xF0000000,force-raw=on \
+  -device loader,file=payload.bin,addr=0xE8100000,force-raw=on \
   -display none -serial stdio -monitor none -no-reboot "$@" 2>&1
