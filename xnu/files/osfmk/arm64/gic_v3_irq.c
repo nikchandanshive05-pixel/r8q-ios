@@ -547,4 +547,6 @@ gic_v3_irq_cpu_init(void)
 	    (void *)gicd_base, cpu, (void *)gicr, GIC_INTID_VTIMER);
 }
 
+uint32_t gic_resume_seen[MAX_CPUS][2];
+
 #endif /* GENERIC_GIC_V3_IRQ */
