@@ -49,10 +49,17 @@ jobs:
       - name: Install host build tools
         run: brew install coreutils gnu-tar gnu-sed findutils bison m4 llvm lld
 
-      - name: Build XNU kernel (xnu-8796.121.2)
+      - name: Build XNU kernel (xnu-8796.121.2, GICv3 for QEMU/SM8250)
         run: |
           chmod +x build.sh xnu/apply.sh xnu/xnu-build.sh xnu-deps/setup.sh xnuloader/build.sh
           ./build.sh kernel --device x1slte --jobs 3
+          source_key=$(python3 tools/release/source_key.py)
+          export XNU_SRC="$PWD/.cache/release-kernel/$source_key"
+          unset GIC_V2
+          rm -f "$XNU_SRC/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837"
+          bash xnu/xnu-build.sh -j3 -k || true
+          test -s "$XNU_SRC/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837"
+          cp "$XNU_SRC/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837" out/kernel/mach.development.bcm2837
 
       - name: Build xnuloader & clockd (macOS)
         run: |
@@ -130,6 +137,7 @@ jobs:
           grep -qE "Darwin Kernel|XNU|launchd" out/qemu/qemu-boot-log.txt
 
       - name: Upload ONLY QEMU logs and screenshot
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: qemu-boot-results-${{ github.sha }}
