@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "id": "r8q",
+  "name": "Galaxy S20 FE 5G (Snapdragon)",
+  "platform": "sm8250",
+  "status": "qemu_ci_ready",
+  "maintainers": [],
+  "models": [
+    "SM-G781B",
+    "SM-G781B/DS"
+  ],
+  "recovery_products": [
+    "r8q"
+  ],
+  "writable_partitions_allowlist": [
+    "boot",
+    "userdata"
+  ],
+  "installer_validated": false,
+  "partitions": {
+    "boot": 0,
+    "recovery": 0,
+    "super": 0,
+    "userdata": 0
+  },
+  "notes": "Phase 0 QEMU+CI target. Hardware partition sizes and boot.img header must be populated via tools/devices/extract-r8q-info.sh before any on-device flash."
+}

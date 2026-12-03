@@ -1,0 +1,104 @@
+name: S20+ family UEFI loader
+on:
+  workflow_dispatch:
+  workflow_call:
+    # The caller passes these with `secrets: inherit`; declaring them here keeps
+    # the handoff explicit and makes a missing secret a visible configuration
+    # problem instead of an empty age key.
+    secrets:
+      HOSTED_BOARD_INPUTS_AGE_KEY:
+        description: age identity used to hand Mu-y2s.img and the stock DTBH to the macOS build
+        required: false
+permissions:
+  contents: read
+jobs:
+  firmware:
+    name: Mu-Silicium
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04-arm
+    environment: private-images
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Fetch the shared Exynos 990 boot device tree
+        # One pinned, checksummed tree for every 990 phone (devices/exynos990/platform.conf).
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y age xxd
+          tools/devices/fetch-boot-dtb.sh "$RUNNER_TEMP/stock/trees"
+      # Mu-y2s.img comes only from public sources (Mu-Silicium commit, our overlay, the pinned
+      # public boot DTB), so a plain cache is safe. The key changes whenever any of them does.
+      - name: Reuse a cached Mu-Silicium build
+        id: mu-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/mu-cache
+          key: mu-y2s-${{ hashFiles('devices/exynos990/y2s/legacy/uefi-y2s/**', 'devices/exynos990/platform.conf', '.github/workflows/y2s-firmware.yml') }}
+      - name: Build Mu-Silicium for y2s
+        if: steps.mu-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          overlay="$GITHUB_WORKSPACE/devices/exynos990/y2s/legacy/uefi-y2s"
+          git clone --filter=blob:none --no-checkout https://github.com/Project-Silicium/Mu-Silicium.git "$RUNNER_TEMP/mu"
+          cd "$RUNNER_TEMP/mu"
+          git checkout --detach cc64daf0e05b7533995e4fd01e0f5043ec26c137
+          git submodule update --init --depth 1
+          cp -R "$overlay/Platforms/Samsung/y2sPkg" Platforms/Samsung/
+          cp "$overlay/Resources/Configs/y2s.toml" Resources/Configs/
+          cp "$RUNNER_TEMP/stock/trees/stock-boot-dtb.img" Resources/DTBs/y2s.dtb
+          cp "$overlay/BootManagerLib/XnuLoader."{c,h} Silicon/Silicium/SiliciumPkg/Library/BootManagerLib/
+          git apply "$overlay/y2s.patch"
+          python3 -m venv "$RUNNER_TEMP/mu-venv"
+          source "$RUNNER_TEMP/mu-venv/bin/activate"
+          bash setup_env.sh -p apt
+          export CLANGPDB_AARCH64_PREFIX=aarch64-linux-gnu-
+          python3 build_uefi.py -d y2s -r RELEASE
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          data = Path('Mu-y2s.img').read_bytes()
+          slot = data[0x100870:0x180870]
+          if not data.startswith(b'ANDROID!') or slot != b'\xff' * 0x80000:
+              raise SystemExit('Mu boot image does not contain the expected y2s payload slot')
+          PYTHON
+          mkdir -p "$RUNNER_TEMP/mu-cache"
+          cp Mu-y2s.img "$RUNNER_TEMP/mu-cache/"
+      - name: Save the Mu-Silicium build for later runs
+        if: steps.mu-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/mu-cache
+          key: ${{ steps.mu-cache.outputs.cache-primary-key }}
+      - name: Stage the Mu image
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/mu-cache/Mu-y2s.img" <<'PYTHON'
+          import sys
+          from pathlib import Path
+          data = Path(sys.argv[1]).read_bytes()
+          if not data.startswith(b'ANDROID!') or data[0x100870:0x180870] != b'\xff' * 0x80000:
+              raise SystemExit('cached Mu image does not contain the expected y2s payload slot')
+          PYTHON
+          cp "$RUNNER_TEMP/mu-cache/Mu-y2s.img" "$RUNNER_TEMP/stock/trees/"
+      - name: Encrypt the board inputs for the macOS build
+        env:
+          AGE_IDENTITY: ${{ secrets.HOSTED_BOARD_INPUTS_AGE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$AGE_IDENTITY" || {
+            echo '::error::Set HOSTED_BOARD_INPUTS_AGE_KEY in the private-images environment to encrypt the y2s board inputs.'
+            exit 1
+          }
+          cd "$RUNNER_TEMP/stock"
+          (cd trees && sha256sum Mu-y2s.img stock-boot-dtbh.img > SHA256SUMS)
+          recipient=$(printf '%s\n' "$AGE_IDENTITY" | age-keygen -y)
+          tar -C trees -czf - Mu-y2s.img stock-boot-dtbh.img SHA256SUMS |
+            age -r "$recipient" -o "$RUNNER_TEMP/y2s-board-inputs.tar.gz.age"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: y2s-board-inputs
+          path: ${{ runner.temp }}/y2s-board-inputs.tar.gz.age
+          if-no-files-found: error
+          retention-days: 7

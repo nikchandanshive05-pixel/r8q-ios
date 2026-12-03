@@ -1,0 +1,105 @@
+name: QEMU iOS Boot & Safety CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qemu-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Safety & Lint Checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify r8q allowlist & Windows-safe filenames
+        run: python3 ci/check_r8q_safety.py
+
+  build-kernel-and-loader:
+    name: Build XNU Kernel & UEFI Loader (macOS)
+    needs: checks
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install host build tools
+        run: brew install coreutils gnu-tar gnu-sed findutils bison m4 llvm lld
+
+      - name: Build XNU kernel (xnu-8796.121.2)
+        run: |
+          chmod +x build.sh xnu/apply.sh xnu/xnu-build.sh xnu-deps/setup.sh xnuloader/build.sh
+          ./build.sh kernel --device x1slte --jobs 3
+
+      - name: Build xnuloader (UEFI AArch64 PE/COFF)
+        run: ./xnuloader/build.sh
+
+      - name: Upload kernel & loader artifacts (no Apple binaries)
+        uses: actions/upload-artifact@v4
+        with:
+          name: r8q-qemu-kernel-loader
+          path: |
+            out/kernel/
+            xnu-src/xnu-8796.121.2/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837
+            xnuloader/*.efi
+          retention-days: 7
+          if-no-files-found: warn
+
+  qemu-boot-test:
+    name: QEMU ARM64 iOS 16.5 Boot Smoke Test (macOS)
+    needs: build-kernel-and-loader
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install QEMU & 7-Zip
+        run: brew install qemu sevenzip coreutils
+
+      - name: Download built kernel & loader
+        uses: actions/download-artifact@v4
+        with:
+          name: r8q-qemu-kernel-loader
+          path: prebuilt-ci
+
+      - name: Fetch iPhone X (20F66) sysimage & build userland (ephemeral, never uploaded)
+        run: |
+          mkdir -p xnu-src/xnu-8796.121.2/BUILD/obj/DEVELOPMENT_ARM64_BCM2837 prebuilt
+          find prebuilt-ci -name "mach.development.bcm2837" -exec cp {} xnu-src/xnu-8796.121.2/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/ \; -quit
+          cp xnu-src/xnu-8796.121.2/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837 prebuilt/ || true
+          chmod +x sysimage/fetch.sh userland/build.sh qemu/run-ios.sh qemu/screendump.sh qemu/stop.sh
+          ./sysimage/fetch.sh
+          ./userland/build.sh
+
+      - name: Boot iOS 16.5 in QEMU (90s smoke test)
+        run: |
+          mkdir -p out/qemu
+          QEMU_NET=1 gtimeout 120s ./qemu/run-ios.sh 90 > out/qemu/qemu-boot-log.txt 2>&1 || true
+          ./qemu/screendump.sh out/qemu/qemu-screendump.png || true
+          ./qemu/stop.sh || true
+          tail -n 60 out/qemu/qemu-boot-log.txt || true
+
+      - name: Upload ONLY QEMU logs and screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: qemu-boot-results-${{ github.sha }}
+          path: |
+            out/qemu/qemu-boot-log.txt
+            out/qemu/qemu-screendump.png
+          retention-days: 14
+          if-no-files-found: warn
