@@ -49,17 +49,23 @@ jobs:
       - name: Install host build tools
         run: brew install coreutils gnu-tar gnu-sed findutils bison m4 llvm lld
 
-      - name: Build XNU kernel (xnu-8796.121.2, GICv3 for QEMU/SM8250)
+      - name: Build XNU kernel (xnu-8796.121.2, pure GICv3 for QEMU)
         run: |
           chmod +x build.sh xnu/apply.sh xnu/xnu-build.sh xnu-deps/setup.sh xnuloader/build.sh
-          ./build.sh kernel --device x1slte --jobs 3
           source_key=$(python3 tools/release/source_key.py)
           export XNU_SRC="$PWD/.cache/release-kernel/$source_key"
+          rm -rf "$XNU_SRC"
+          bash xnu/apply.sh "$XNU_SRC"
+          bash xnu-deps/setup.sh --stage1
+          bash xnu-deps/setup.sh --rebuild-libs
           unset GIC_V2
-          find "$XNU_SRC/BUILD" -name "*gic*" -delete; rm -f "$XNU_SRC/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837"
           bash xnu/xnu-build.sh -j3 -k || true
-          test -s "$XNU_SRC/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837"
-          cp "$XNU_SRC/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837" out/kernel/mach.development.bcm2837
+          kernel="$XNU_SRC/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837"
+          test -s "$kernel"
+          /usr/bin/strings "$kernel" | /usr/bin/grep 'gic: v3'
+          mkdir -p out/kernel
+          cp "$kernel" out/kernel/mach.development.bcm2837
+          python3 -c "import json,pathlib; pathlib.Path('out/kernel/build.json').write_text(json.dumps({'kernel_source_key':'$source_key'}))"
 
       - name: Build xnuloader & clockd (macOS)
         run: |
