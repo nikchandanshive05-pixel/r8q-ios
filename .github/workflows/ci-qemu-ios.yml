@@ -56,6 +56,14 @@ jobs:
           export XNU_SRC="$PWD/.cache/release-kernel/$source_key"
           rm -rf "$XNU_SRC"
           bash xnu/apply.sh "$XNU_SRC"
+          python3 -c '
+p = "'"$XNU_SRC"'/bsd/kern/kern_exec.c"
+s = open(p).read()
+t = "mach_header = (struct mach_header_64 *)imgp->ip_vdata;"
+assert t in s
+s = s.replace(t, t + "\n\tif (exec_trace) printf(\"exectrace: %s magic=%x cpu=%x sub=%x ft=%x\\n\", imgp->ip_ndp ? imgp->ip_ndp->ni_cnd.cn_pnbuf : \"?\", mach_header->magic, mach_header->cputype, mach_header->cpusubtype, mach_header->filetype);", 1)
+open(p, "w").write(s)
+'
           bash xnu-deps/setup.sh --stage1
           bash xnu-deps/setup.sh --rebuild-libs
           unset GIC_V2
@@ -125,6 +133,8 @@ jobs:
           chmod +x prebuilt/userland/clockd sysimage/fetch.sh userland/build.sh qemu/run-ios.sh qemu/screendump.sh qemu/stop.sh
           ./sysimage/fetch.sh
           PREBUILT=1 ./userland/build.sh
+          ls -la userland/sysroot/sbin/launchd*
+          python3 -c "print('launchd_hex:', open('userland/sysroot/sbin/launchd','rb').read(16).hex())"
 
       - name: Boot iOS 16.5 in QEMU (1-core 230s boot + live screendump)
         env:
