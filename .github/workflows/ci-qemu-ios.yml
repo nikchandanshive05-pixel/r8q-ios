@@ -56,7 +56,7 @@ jobs:
           source_key=$(python3 tools/release/source_key.py)
           export XNU_SRC="$PWD/.cache/release-kernel/$source_key"
           unset GIC_V2
-          rm -f "$XNU_SRC/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837"
+          find "$XNU_SRC/BUILD" -name "*gic*" -delete; rm -f "$XNU_SRC/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837"
           bash xnu/xnu-build.sh -j3 -k || true
           test -s "$XNU_SRC/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837"
           cp "$XNU_SRC/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837" out/kernel/mach.development.bcm2837
@@ -125,7 +125,7 @@ jobs:
           QEMU_EFI: /usr/share/AAVMF/AAVMF_CODE.fd
           QEMU_VARS: /usr/share/AAVMF/AAVMF_VARS.fd
           QEMU_NET: "1"
-          CMDLINE: "-v fb_irq=0 bootui=0 debug=0x14e serial=3"
+          CMDLINE: "fb_irq=0 bootui=0 debug=0x14e serial=3"
         run: |
           mkdir -p out/qemu
           ./qemu/run-ios.sh 260 > out/qemu/qemu-boot-log.txt 2>&1 &
