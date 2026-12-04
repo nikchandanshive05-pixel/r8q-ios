@@ -3569,6 +3569,7 @@ reset_reason_log(void)
 	static const char *const off[8] = { "SUB_OFF", "TSD", "TIMEOUT", "LDO_SYS_OK", "PWRHOLD", "RSVD5", "RSVD6", "UVLOB" };
 	volatile uint8_t *p = (volatile uint8_t *)ml_io_map(PMU_PHYS, 0x1000);
 	uint32_t st = p != NULL ? rd(p, 0x404) : 0;
+	if (st == 0xffffffff) return;
 	uint8_t onsrc = 0, offsrc = 0;
 	int a = redwood_pmic_read(1, 0x10, &onsrc), b = redwood_pmic_read(1, 0x11, &offsrc);
 	char line[256];
@@ -3579,13 +3580,13 @@ reset_reason_log(void)
 			at += (size_t)snprintf(line + at, sizeof(line) - at, " %s", rst[i] ? rst[i] : "?");
 		}
 	}
-	at += (size_t)snprintf(line + at, sizeof(line) - at, " ); PMIC on %#x (", a == 0 ? onsrc : 0xff);
+	if (at < sizeof(line)) at += (size_t)snprintf(line + at, sizeof(line) - at, " ); PMIC on %#x (", a == 0 ? onsrc : 0xff);
 	for (unsigned i = 0; i < 8 && a == 0 && at < sizeof(line); i++) {
 		if ((onsrc >> i) & 1) {
 			at += (size_t)snprintf(line + at, sizeof(line) - at, " %s", on[i]);
 		}
 	}
-	at += (size_t)snprintf(line + at, sizeof(line) - at, " ) off %#x (", b == 0 ? offsrc : 0xff);
+	if (at < sizeof(line)) at += (size_t)snprintf(line + at, sizeof(line) - at, " ) off %#x (", b == 0 ? offsrc : 0xff);
 	for (unsigned i = 0; i < 8 && b == 0 && at < sizeof(line); i++) {
 		if ((offsrc >> i) & 1) {
 			at += (size_t)snprintf(line + at, sizeof(line) - at, " %s", off[i]);
@@ -3613,7 +3614,7 @@ redwood_exynos_sound_init(void)
 		/* whatever the boot-args: a Calliope left running by the last run is stopped first */
 		volatile uint8_t *p = (volatile uint8_t *)ml_io_map(PMU_PHYS, 0x4000);
 
-		if (p != NULL && (rd(p, 0x31a0) & 1)) {
+		uint32_t cal = p != NULL ? rd(p, 0x31a0) : 0; if (cal != 0xffffffff && (cal & 1)) {
 			calliope_halt(p, (volatile uint8_t *)ml_io_map(SYSMMU_PHYS, 0x9000));
 			snd_log("snd: Calliope was still running from the last run: stopped\n");
 		}
