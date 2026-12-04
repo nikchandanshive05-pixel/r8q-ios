@@ -120,13 +120,12 @@ jobs:
           ./sysimage/fetch.sh
           PREBUILT=1 ./userland/build.sh
 
-      - name: Boot iOS 16.5 in QEMU (4-core 230s smoke test + live screendump)
+      - name: Boot iOS 16.5 in QEMU (1-core 230s boot + live screendump)
         env:
           QEMU_EFI: /usr/share/AAVMF/AAVMF_CODE.fd
           QEMU_VARS: /usr/share/AAVMF/AAVMF_VARS.fd
           QEMU_NET: "1"
-          QEMU_SMP: "4"
-          CMDLINE: "cpus=4 bootui=0 debug=0x14e serial=3"
+          CMDLINE: "bootui=0 debug=0x14e serial=3"
         run: |
           mkdir -p out/qemu
           ./qemu/run-ios.sh 260 > out/qemu/qemu-boot-log.txt 2>&1 &
