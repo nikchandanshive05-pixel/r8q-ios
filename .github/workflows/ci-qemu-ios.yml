@@ -127,6 +127,10 @@ jobs:
           ./sysimage/fetch.sh
           sed -i 's/mkapfs.py -z -o system.apfs/mkapfs.py -z --plain sbin -o system.apfs/' userland/build.sh
           PREBUILT=1 ./userland/build.sh
+          chmod +x tools/apfs/build-tool.sh
+          bash tools/apfs/build-tool.sh
+          ./apfs-work/apfs-tool stat userland/system.apfs /sbin/launchd
+          ./apfs-work/apfs-tool cat userland/system.apfs /sbin/launchd | head -c 16 | od -tx1
 
       - name: Boot iOS 16.5 in QEMU (1-core 230s boot + live screendump)
         env:
