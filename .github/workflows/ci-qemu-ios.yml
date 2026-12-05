@@ -56,6 +56,7 @@ jobs:
           export XNU_SRC="$PWD/.cache/release-kernel/$source_key"
           rm -rf "$XNU_SRC"
           bash xnu/apply.sh "$XNU_SRC"
+          python3 -c "import os; p=os.environ[\"XNU_SRC\"]+\"/bsd/kern/kern_exec.c\"; s=open(p).read(); t=\"userspace_coredump_name = NULL;\"; assert t in s; open(p,\"w\").write(s.replace(t, t+\"\n\tif (exec_trace) printf(\\\"exectrace: %s magic=%x cpu=%x sub=%x ft=%x\\\\n\\\", imgp->ip_ndp ? imgp->ip_ndp->ni_cnd.cn_pnbuf : \\\"?\\\", mach_header->magic, mach_header->cputype, mach_header->cpusubtype, mach_header->filetype);\", 1))"
           bash xnu-deps/setup.sh --stage1
           bash xnu-deps/setup.sh --rebuild-libs
           unset GIC_V2
