@@ -126,8 +126,6 @@ jobs:
           ./sysimage/fetch.sh
           sed -i 's/mkapfs.py -z -o system.apfs/mkapfs.py -z --plain sbin -o system.apfs/' userland/build.sh
           PREBUILT=1 ./userland/build.sh
-          ls -la userland/sysroot/sbin/launchd*
-          python3 -c "print('launchd_hex:', open('userland/sysroot/sbin/launchd','rb').read(16).hex())"
 
       - name: Boot iOS 16.5 in QEMU (1-core 230s boot + live screendump)
         env:
