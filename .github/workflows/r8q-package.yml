@@ -27,6 +27,13 @@ jobs:
       - name: Install build dependencies
         run: brew install llvm lld
 
+      - name: Build GICv3 XNU kernel
+        run: |
+          unset GIC_V2
+          LLVM_PREFIX="$(brew --prefix llvm)"
+          export PATH="$LLVM_PREFIX/bin:$PATH"
+          ./xnu/build.sh
+
       - name: Build xnuloader/loader.efi (with platform_r8q)
         run: |
           ./xnuloader/mkidentity.sh
@@ -34,14 +41,7 @@ jobs:
           LLVM_PREFIX="$(brew --prefix llvm)"
           LLD_PREFIX="$(brew --prefix lld)"
           export PATH="$LLVM_PREFIX/bin:$LLD_PREFIX/bin:$PATH"
-          make -C xnuloader CC="$LLVM_PREFIX/bin/clang" LD="$LLD_PREFIX/bin/lld-link"
-
-      - name: Build GICv3 XNU kernel
-        run: |
-          unset GIC_V2
-          LLVM_PREFIX="$(brew --prefix llvm)"
-          export PATH="$LLVM_PREFIX/bin:$PATH"
-          ./xnu/build.sh
+          make -C xnuloader CC="$LLVM_PREFIX/bin/clang" LD="$LLD_PREFIX/bin/lld-link" 
 
       - name: Build clockd helper
         run: |
