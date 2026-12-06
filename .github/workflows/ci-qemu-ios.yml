@@ -126,7 +126,7 @@ jobs:
           chmod +x prebuilt/userland/clockd sysimage/fetch.sh userland/build.sh qemu/run-ios.sh qemu/screendump.sh qemu/stop.sh
           ./sysimage/fetch.sh
           sed -i 's/mkapfs.py -z -o system.apfs/mkapfs.py -z --plain sbin -o system.apfs/' userland/build.sh
-          PREBUILT=1 ./userland/build.sh
+          RC_JOBS=rc.jobs.unlock PREBUILT=1 ./userland/build.sh
           chmod +x tools/apfs/build-tool.sh
           bash tools/apfs/build-tool.sh
           ./apfs-work/apfs-tool stat userland/system.apfs /sbin/launchd
@@ -140,16 +140,16 @@ jobs:
           CMDLINE: "fb_irq=0 bootui=0 debug=0x14e serial=3 apfs_ubc_read=0"
         run: |
           mkdir -p out/qemu
-          ./qemu/run-ios.sh 480 > out/qemu/qemu-boot-log.txt 2>&1 &
+          ./qemu/run-ios.sh 600 > out/qemu/qemu-boot-log.txt 2>&1 &
           QEMU_PID=$!
-          for i in $(seq 1 42); do
+          for i in $(seq 1 54); do
             if grep -q "MiniIOMobileFramebuffer: swap #20:" out/qemu/qemu-boot-log.txt 2>/dev/null; then
               break
             fi
             sleep 10
           done
-          sleep 10
-          python3 qemu/touch.py tap 0.5 0.5 wait 5 swipe 0.5 0.985 0.5 0.3 250 wait 6 || true
+          sleep 38
+          python3 qemu/touch.py tap 0.5 0.5 wait 3 || true
           ./qemu/screendump.sh out/qemu/qemu-screendump.png || true
           ./qemu/stop.sh || true
           wait "$QEMU_PID" || true
