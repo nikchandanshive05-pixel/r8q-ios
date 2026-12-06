@@ -149,13 +149,9 @@ jobs:
             sleep 10
           done
           sleep 10
-          python3 qemu/touch.py tap 0.5 0.5 || true
-          sleep 3
-          python3 qemu/touch.py key home || true
-          sleep 4
+          python3 qemu/touch.py key home wait 3 || true
           ./qemu/screendump.sh out/qemu/qemu-screendump-lock.png || true
-          python3 qemu/touch.py swipe 0.5 0.97 0.5 0.2 500 || true
-          sleep 5
+          python3 qemu/touch.py swipe 0.5 0.985 0.5 0.3 200 wait 5 || true
           ./qemu/screendump.sh out/qemu/qemu-screendump.png || true
           ./qemu/stop.sh || true
           wait "$QEMU_PID" || true
