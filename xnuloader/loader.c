@@ -3579,6 +3579,14 @@ run_kernel(int have_checkpoint, uint64_t checkpoint)
 	}
 	if (rd1_size != 0) {
 		print("resident image at pa %x size %x: it is the root (md0), the payload ramdisk is md1\n", rd1_pa, rd1_size);
+		{
+			const volatile uint32_t *p_rd = (const volatile uint32_t *)(uintptr_t)rd1_pa;
+			const volatile uint32_t *p_fc = (const volatile uint32_t *)(uintptr_t)0xFC000000ULL;
+			const volatile uint32_t *p_4g = (const volatile uint32_t *)(uintptr_t)0x100000000ULL;
+			print("diag rd1[0]=%x rd1[8]=%x fc[0]=%x fc[8]=%x 4g[0]=%x rd1+90m=%x\n",
+			    p_rd[0], p_rd[8], p_fc[0], p_fc[8], p_4g[0],
+			    *(const volatile uint32_t *)(uintptr_t)(rd1_pa + 0x90000000ULL));
+		}
 	}
 
 	/* "bootcpu=N" among the kernel's arguments: run it on core N (see run_on_other_cpu) */
