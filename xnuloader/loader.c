@@ -822,9 +822,24 @@ static const struct platform platform_y2s = {
  * device adds its description here (common/new-device.sh writes a starting point, docs/PORTING.md says
  * where each value comes from); a display that matches none is QEMU's ramfb.
  */
+/*
+ * Samsung Galaxy S20 FE 5G (r8q / SM-G781B, Qualcomm SM8250 / Snapdragon 865):
+ * 4 Cortex-A55 (small, cores 0-3) + 4 Cortex-A77 (big, cores 4-7), core << 8 MPIDR.
+ * Told apart by Mu-Silicium's GOP SimpleFB at 0x9C000000 (1080x2400).
+ */
+static const struct platform platform_r8q = {
+	.name = "r8q", .io_base = 0x00400000, .io_size = 0x3FC00000,
+	.gic_dist = 0x17A00000, .gic_redist = 0x17A60000, .uart = 0, .log_other_cpu = 1,
+	.cores = 8, .core_shift = 8,
+	.small_cores = 0x0f,
+	.fb_base = 0x9C000000,
+	.watch_quietly = 1,
+};
+
 static const struct platform *const platforms[] = {
 	&platform_redwood,
 	&platform_y2s,
+	&platform_r8q,
 };
 
 /* ------------------------------------------------------------------------ */
