@@ -142,7 +142,16 @@ jobs:
           mkdir -p out/qemu
           ./qemu/run-ios.sh 480 > out/qemu/qemu-boot-log.txt 2>&1 &
           QEMU_PID=$!
-          sleep 450
+          for i in $(seq 1 42); do
+            if grep -q "MiniIOMobileFramebuffer: swap #20:" out/qemu/qemu-boot-log.txt 2>/dev/null; then
+              break
+            fi
+            sleep 10
+          done
+          sleep 10
+          ./qemu/screendump.sh out/qemu/qemu-screendump-lock.png || true
+          python3 qemu/touch.py swipe 0.5 0.98 0.5 0.4 250 || true
+          sleep 6
           ./qemu/screendump.sh out/qemu/qemu-screendump.png || true
           ./qemu/stop.sh || true
           wait "$QEMU_PID" || true
@@ -157,5 +166,6 @@ jobs:
           path: |
             out/qemu/qemu-boot-log.txt
             out/qemu/qemu-screendump.png
+            out/qemu/qemu-screendump-lock.png
           retention-days: 14
           if-no-files-found: warn
