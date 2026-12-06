@@ -3995,6 +3995,13 @@ read_plain(struct apfs_vol *vol, uint64_t stream_id, uint64_t stream_size, uint6
 		if (error) {
 			break;
 		}
+#ifdef KERNEL
+		if (stream_size == 34496 && off == 0 && done == 0) {
+			printf("read_plain(34496): nruns=%u addr=0x%llx skew=%u len=%llu val0=0x%x\n",
+			    nruns, (unsigned long long)runs[0].addr, runs[0].skew,
+			    (unsigned long long)runs[0].len, *(uint32_t *)buf);
+		}
+#endif
 		done += (size_t)covered;
 	}
 	scratch_put(vol->nx, sc);
