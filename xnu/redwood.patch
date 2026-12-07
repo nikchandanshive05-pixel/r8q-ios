@@ -91,6 +91,7 @@ index 44274016a4cf..73a3434d725a 100644
 +bsd/dev/redwood_input.c		standard
 +bsd/dev/redwood_virtio_input.c	standard
 +bsd/dev/redwood_goodix.c	standard
++bsd/dev/r8q_qup_i2c.c	standard
 +bsd/dev/redwood_sec_ts.c	standard
 +bsd/dev/redwood_bbi2c.c	standard
 +bsd/dev/redwood_exynos_keys.c	standard
