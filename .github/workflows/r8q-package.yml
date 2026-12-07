@@ -21,32 +21,40 @@ jobs:
   build-r8q-bundle:
     needs: safety-check
     runs-on: macos-15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      - name: Install build dependencies
-        run: brew install llvm lld
+      - name: Install host build tools
+        run: brew install coreutils gnu-tar gnu-sed findutils bison m4 llvm lld ldid
 
-      - name: Build GICv3 XNU kernel
+      - name: Build GICv3 XNU kernel (for SM8250/r8q)
         run: |
+          chmod +x build.sh xnu/apply.sh xnu/xnu-build.sh xnu-deps/setup.sh xnuloader/build.sh
+          source_key=$(python3 tools/release/source_key.py)
+          export XNU_SRC="$PWD/.cache/release-kernel/$source_key"
+          rm -rf "$XNU_SRC"
+          bash xnu/apply.sh "$XNU_SRC"
+          bash xnu-deps/setup.sh --stage1
+          bash xnu-deps/setup.sh --rebuild-libs
           unset GIC_V2
-          LLVM_PREFIX="$(brew --prefix llvm)"
-          export PATH="$LLVM_PREFIX/bin:$PATH"
-          ./xnu/build.sh
+          bash xnu/xnu-build.sh -j3 -k || true
+          kernel="$XNU_SRC/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837"
+          test -s "$kernel"
+          /usr/bin/strings "$kernel" | /usr/bin/grep 'gic: v3'
+          mkdir -p out/kernel
+          cp "$kernel" out/kernel/mach.development.bcm2837
+          python3 -c "import json,pathlib; pathlib.Path('out/kernel/build.json').write_text(json.dumps({'kernel_source_key':'$source_key'}))"
 
-      - name: Build xnuloader/loader.efi (with platform_r8q)
+      - name: Build xnuloader/loader.efi (with platform_r8q) & clockd
         run: |
           ./xnuloader/mkidentity.sh
           python3 tools/release/loader_font.py
-          LLVM_PREFIX="$(brew --prefix llvm)"
-          LLD_PREFIX="$(brew --prefix lld)"
-          export PATH="$LLVM_PREFIX/bin:$LLD_PREFIX/bin:$PATH"
-          make -C xnuloader CC="$LLVM_PREFIX/bin/clang" LD="$LLD_PREFIX/bin/lld-link" 
-
-      - name: Build clockd helper
-        run: |
-          SDK="$(xcrun --sdk iphoneos --show-sdk-path 2>/dev/null || xcrun --show-sdk-path)"
-          clang -arch arm64 -isysroot "$SDK" -O2 -o prebuilt/userland/clockd userland/src/clockd.c || true
+          ./xnuloader/build.sh
+          xcrun -sdk iphoneos clang -arch arm64 -O2 -o prebuilt/userland/clockd userland/src/clockd.c
+          ldid -Cadhoc -S prebuilt/userland/clockd
 
       - name: Build root.apfs and r8q boot bundle (non-proprietary)
         run: |
