@@ -20,6 +20,7 @@
 #include "r8q_board.h"
 
 extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
+void r8q_touch_init(void);
 
 /* QUPv3 GENI SE I2C FIFO registers (SM8250) */
 #define GENI_M_CMD0             0x600U
@@ -144,7 +145,7 @@ r8q_touch_poll_thread(__unused void *param, __unused wait_result_t wr)
 				redwood_touch_post(type, ev[1] & 0x0F, nx, ny);
 			}
 		}
-		IOSleep(8);
+		delay(8000);
 	}
 }
 
@@ -162,7 +163,7 @@ r8q_touch_init(void)
 	/* Enable 3.0V discrete TSP LDO on TLMM south bank (GPIO 92) */
 	vm_offset_t tlmm_south = ml_io_map(R8Q_TLMM_SOUTH_PHYS, 0x100000);
 	r8q_tlmm_set_out(tlmm_south, R8Q_TSP_LDO_TLMM_GPIO, 1);
-	IOSleep(15);
+	delay(15000);
 
 	uint8_t probe_cmd = 0x00, id[2] = {0};
 	int stm_ok = (r8q_i2c_xfer(i2c5_va, R8Q_TSP_ADDR_STM, &probe_cmd, 1, id, 2) == 0);
