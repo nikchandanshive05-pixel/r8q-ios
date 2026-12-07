@@ -96,6 +96,8 @@ bsd/dev/redwood_perf.c
 bsd/dev/redwood_qmi.c
 bsd/dev/redwood_s2mpb02_torch.c
 bsd/dev/redwood_sdcard.c
+bsd/dev/r8q_board.h
+bsd/dev/r8q_qup_i2c.c
 bsd/dev/redwood_sec_ts.c
 bsd/dev/redwood_sensors.c
 bsd/dev/redwood_sound.c
