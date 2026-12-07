@@ -31,6 +31,7 @@ uint32_t redwood_touch_lat_live = 0;
 
 extern void loader_log_line(const char *line);
 extern void redwood_sec_ts_init(void);
+extern void r8q_touch_init(void);
 extern void redwood_sdcard_init(void);
 extern void redwood_kextload_init(void);
 extern void redwood_exynos_keys_init(void);
@@ -268,6 +269,7 @@ redwood_input_init(void)
 	redwood_virtio_input_init();
 	redwood_goodix_init();
 	redwood_sec_ts_init();
+	r8q_touch_init();
 	redwood_exynos_keys_init();
 	redwood_perf_init();
 	redwood_max77705_init();
