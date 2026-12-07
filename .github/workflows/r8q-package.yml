@@ -6,7 +6,7 @@ on:
     branches: [ main ]
     paths:
       - 'devices/sm8250/**'
-      - 'xnu/files/bsd/dev/r8q_board.h'
+      - 'xnu/files/bsd/dev/r8q_*'
       - 'xnuloader/loader.c'
       - '.github/workflows/r8q-package.yml'
 
@@ -65,11 +65,15 @@ jobs:
           if [ ! -f userland/root.apfs ]; then
             dd if=/dev/zero of=userland/root.apfs bs=1048576 count=4
           fi
+          chmod +x devices/sm8250/r8q/make-boot-img.sh
           ./devices/sm8250/r8q/build-r8q-package.sh out/r8q-package
+          ./devices/sm8250/r8q/make-boot-img.sh out/r8q-package out/r8q-esp
 
       - name: Upload r8q boot bundle (no Apple proprietary rootfs)
         uses: actions/upload-artifact@v4
         with:
           name: r8q-boot-bundle-${{ github.sha }}
-          path: out/r8q-package/
+          path: |
+            out/r8q-package/
+            out/r8q-esp/
           retention-days: 14
